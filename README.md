@@ -21,13 +21,32 @@ file required) the viewer **procedurally generates a real, walkable two-storey
 building** from a declarative layout. The exact same pipeline will later be fed by
 geometry produced by the AI processing engine from uploaded IFC / RVT / SKP files.
 
-### Implemented in this slice
+### Real model ingestion (no procedural demo)
+
+You can upload a **real** architectural model and walk through it immediately — see
+[`docs/INGESTION.md`](./docs/INGESTION.md) for the full technical architecture.
+
+| Capability | Status |
+| --- | --- |
+| Real file import — **IFC**, GLB, GLTF, FBX, OBJ, STL (in browser) | ✅ |
+| IFC parsing + **BIM metadata** (property sets, quantities) via web-ifc WASM | ✅ |
+| Geometry processing — units, scale, centering, bounds, colliders, **nav mesh** | ✅ |
+| Building intelligence — real IFC spatial tree (storeys → spaces → elements) | ✅ |
+| Building intelligence — inferred tree for non-semantic formats | ✅ |
+| **First-person walkthrough generated from the uploaded geometry** | ✅ |
+| Performance pass — vertex welding, instancing, texture downscaling + stats | ✅ |
+| SketchUp `.skp` — detected, routed to server-side conversion (honest stub) | ⚙️ |
+
+> **Try it:** Dashboard → New project → **"Try a sample IFC model"** (a real Revit
+> export is bundled), or drop your own `.ifc` / `.glb` / `.fbx` / `.obj`.
+
+### Studio & viewer
 
 | Area | Status |
 | --- | --- |
 | Premium marketing site (Apple Vision Pro / Linear-inspired) | ✅ |
 | Studio dashboard with project grid & stats | ✅ |
-| Upload flow with simulated background processing pipeline | ✅ |
+| Real upload → process → explore flow with live progress | ✅ |
 | Real-time 3D browser viewer (no plugins) | ✅ |
 | Orbit + walkthrough navigation, camera fly-to | ✅ |
 | Floor selector · room jump · mini-map | ✅ |
@@ -92,20 +111,26 @@ In the viewer:
 
 ```
 src/
-├── app/                    # routes (landing, dashboard, viewer)
+├── app/                    # routes
 │   ├── page.tsx            # marketing site
 │   ├── dashboard/          # studio: projects, analytics, team
-│   └── viewer/[id]/        # the immersive viewer
+│   ├── viewer/[id]/        # demo viewer (procedural showcase building)
+│   └── explore/[modelId]/  # real ingested-model viewer
 ├── components/
-│   ├── site/               # marketing components
-│   ├── app/                # dashboard shell, project card, upload modal
-│   ├── viewer/             # Scene, BuildingModel, CameraRig, overlay UI
-│   └── ui/                 # icons, logo
+│   ├── site/ app/ ui/      # marketing, dashboard shell + upload, icons
+│   ├── viewer/             # demo Scene, BuildingModel, overlay UI
+│   └── explore/            # RealScene, Walkthrough (first person), overlay
 └── lib/
-    ├── building.ts         # declarative building layout (single source of truth)
-    ├── geometry.ts         # layout → Three.js box specs (walls, doors, slabs…)
-    ├── lighting.ts         # lighting presets
-    ├── mock-data.ts        # projects, BIM objects, materials, staging
-    ├── types.ts            # domain model (mirrors the future API/DB schema)
-    └── viewer-store.ts     # Zustand viewer state
+    ├── ingestion/          # ◀ the model ingestion pipeline (4 services)
+    │   ├── upload-service.ts        # validate + detect format
+    │   ├── loaders/                 # ifc (web-ifc) · generic (gltf/obj/fbx/stl)
+    │   ├── processing/              # normalize · analyze · navigation · optimize · pipeline
+    │   ├── model-service.ts         # processed-model registry
+    │   └── types.ts                 # ingestion contracts (API/DB-ready)
+    ├── explore-store.ts    # Zustand state for the real viewer
+    ├── building.ts · geometry.ts · lighting.ts · mock-data.ts  # demo viewer
+    └── viewer-store.ts · types.ts
 ```
+
+WASM: `scripts/copy-wasm.mjs` copies `web-ifc.wasm` into `public/wasm/` on
+install/build so the browser IFC parser can fetch it at runtime.
